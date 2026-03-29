@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Domain Parked</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --orchid:       #C75BCB;
+      --orchid-light: #E08EE4;
+      --orchid-dark:  #8B2E8F;
+      --orchid-glow:  rgba(199, 91, 203, 0.35);
+      --bg:           #0D080E;
+      --surface:      #140F15;
+      --border:       rgba(199, 91, 203, 0.18);
+      --text:         #F2E8F3;
+      --muted:        rgba(242, 232, 243, 0.45);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      overflow: hidden;
+      cursor: default;
+    }
+
+    /* ── Canvas BG ── */
+    canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.55;
+    }
+
+    /* ── Noise overlay ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+      opacity: 0.04;
+      pointer-events: none;
+    }
+
+    /* ── Radial vignette ── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background: radial-gradient(ellipse 70% 70% at 50% 50%,
+        transparent 30%,
+        rgba(13,8,14,0.65) 80%,
+        rgba(13,8,14,0.95) 100%);
+      pointer-events: none;
+    }
+
+    /* ── Layout ── */
+    .stage {
+      position: relative;
+      z-index: 10;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    /* ── Pill badge ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      background: rgba(199, 91, 203, 0.08);
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--orchid-light);
+      margin-bottom: 2.2rem;
+      opacity: 0;
+      animation: fadeUp 0.8s 0.2s ease forwards;
+    }
+    .badge-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--orchid);
+      box-shadow: 0 0 6px var(--orchid);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.5; transform: scale(0.7); }
+    }
+
+    /* ── Domain name ── */
+    .domain {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 300;
+      font-size: clamp(3.2rem, 9vw, 7.5rem);
+      line-height: 1;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      opacity: 0;
+      animation: fadeUp 0.9s 0.4s ease forwards;
+    }
+    .domain span {
+      color: var(--orchid-light);
+      font-style: italic;
+    }
+
+    /* ── Separator ── */
+    .sep {
+      width: 48px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--orchid), transparent);
+      margin: 1.8rem auto;
+      opacity: 0;
+      animation: fadeUp 0.8s 0.6s ease forwards;
+    }
+
+    /* ── Tagline ── */
+    .tagline {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 300;
+      font-style: italic;
+      font-size: clamp(1rem, 2.5vw, 1.4rem);
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      max-width: 480px;
+      line-height: 1.6;
+      opacity: 0;
+      animation: fadeUp 0.8s 0.75s ease forwards;
+    }
+
+    /* ── Info card ── */
+    .card {
+      margin-top: 3rem;
+      padding: 1.6rem 2.4rem;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: rgba(199, 91, 203, 0.05);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 300px;
+      max-width: 460px;
+      opacity: 0;
+      animation: fadeUp 0.9s 1s ease forwards;
+    }
+    .card-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.5rem;
+    }
+    .card-label {
+      font-size: 0.68rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .card-value {
+      font-size: 0.88rem;
+      color: var(--orchid-light);
+      font-weight: 600;
+    }
+    .card-divider {
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── CTA button ── */
+    .cta {
+      margin-top: 2.4rem;
+      display: inline-block;
+      padding: 0.85rem 2.6rem;
+      border-radius: 99px;
+      border: 1px solid var(--orchid);
+      background: transparent;
+      color: var(--orchid-light);
+      font-family: 'Syne', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.3s, box-shadow 0.3s, color 0.3s;
+      opacity: 0;
+      animation: fadeUp 0.8s 1.2s ease forwards;
+    }
+    .cta:hover {
+      background: var(--orchid);
+      color: #fff;
+      box-shadow: 0 0 28px var(--orchid-glow);
+    }
+
+    /* ── Footer ── */
+    .footer {
+      position: fixed;
+      bottom: 1.8rem;
+      left: 0; right: 0;
+      text-align: center;
+      font-size: 0.65rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(242,232,243,0.2);
+      z-index: 10;
+      opacity: 0;
+      animation: fadeUp 0.8s 1.4s ease forwards;
+    }
+
+    /* ── Shared animation ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div class="stage">
+  <div class="badge">
+    <span class="badge-dot"></span>
+    Domain Parked
+  </div>
+
+  <h1 class="domain" id="domainDisplay"></h1>
+
+  <div class="sep"></div>
+
+  <p class="tagline">This domain has been reserved and is currently awaiting its next chapter.</p>
+
+  <div class="card">
+    <div class="card-row">
+      <span class="card-label">Status</span>
+      <span class="card-value">Parked &amp; Secured</span>
+    </div>
+    <div class="card-divider"></div>
+    <div class="card-row">
+      <span class="card-label">Availability</span>
+      <span class="card-value">Not for sale</span>
+    </div>
+    <div class="card-divider"></div>
+    <div class="card-row">
+      <span class="card-label">Enquiries</span>
+      <span class="card-value" id="contactEmail">—</span>
+    </div>
+  </div>
+
+  <a href="#" class="cta" id="ctaLink">Get in Touch</a>
+</div>
+
+<footer class="footer">Reserved · All rights reserved</footer>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+// ── Domain display ──
+(function () {
+  const host  = window.location.hostname || 'yourdomain.com';
+  const parts = host.split('.');
+
+  // Need at least "name.tld"
+  if (parts.length < 2) {
+    document.getElementById('domainDisplay').innerHTML = `<span>${host}</span>`;
+    return;
+  }
+
+  const tld  = parts[parts.length - 1];          // e.g. "top"
+  const core = parts[parts.length - 2];          // e.g. "camore"
+  const sub  = parts.slice(0, parts.length - 2).join('.'); // e.g. "api" or ""
+
+  // Build styled h1: api<span>camore</span>.top  or  <span>camore</span>.top
+  const html = (sub ? sub : '') + '.' + `<span>${core}</span>.${tld}`;
+  document.getElementById('domainDisplay').innerHTML = html;
+
+  // Build contact email: hello@camore.top (always uses root domain)
+  const rootDomain = `${core}.${tld}`;
+  const email      = `info@${rootDomain}`;
+  const emailEl    = document.getElementById('contactEmail');
+  const ctaEl      = document.getElementById('ctaLink');
+
+  emailEl.textContent    = email;
+  ctaEl.href             = `mailto:${email}`;
+
+  // Update page title
+  document.title = `${host} — Parked`;
+})();
+
+// ── Flowing orchid particle field ──
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+let W, H, particles = [], mouse = { x: -999, y: -999 };
+
+const ORCHID = '199,91,203';
+const N = 90;
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+
+class Particle {
+  constructor() { this.reset(true); }
+  reset(init = false) {
+    this.x  = Math.random() * W;
+    this.y  = init ? Math.random() * H : H + 10;
+    this.r  = Math.random() * 1.8 + 0.4;
+    this.vx = (Math.random() - 0.5) * 0.3;
+    this.vy = -(Math.random() * 0.5 + 0.15);
+    this.alpha = Math.random() * 0.6 + 0.1;
+    this.life  = 0;
+    this.maxLife = Math.random() * 300 + 200;
+    // subtle color variant
+    this.hue = Math.random() * 30 - 15; // shift ±15
+  }
+  update() {
+    this.x += this.vx + Math.sin(this.life * 0.02) * 0.3;
+    this.y += this.vy;
+    this.life++;
+
+    // mouse repulsion
+    const dx = this.x - mouse.x, dy = this.y - mouse.y;
+    const d  = Math.sqrt(dx * dx + dy * dy);
+    if (d < 80) {
+      this.x += (dx / d) * 1.2;
+      this.y += (dy / d) * 1.2;
+    }
+
+    const t = this.life / this.maxLife;
+    const fade = t < 0.1 ? t / 0.1 : t > 0.8 ? (1 - t) / 0.2 : 1;
+    this.opacity = this.alpha * fade;
+
+    if (this.life >= this.maxLife || this.y < -10) this.reset();
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${ORCHID},${this.opacity.toFixed(2)})`;
+    ctx.fill();
+  }
+}
+
+// Soft glowing lines connecting nearby particles
+function drawLines() {
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const d  = Math.sqrt(dx * dx + dy * dy);
+      if (d < 90) {
+        const a = (1 - d / 90) * 0.12;
+        ctx.beginPath();
+        ctx.moveTo(particles[i].x, particles[i].y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.strokeStyle = `rgba(${ORCHID},${a.toFixed(3)})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function init() {
+  resize();
+  particles = Array.from({ length: N }, () => new Particle());
+}
+
+function loop() {
+  ctx.clearRect(0, 0, W, H);
+  drawLines();
+  particles.forEach(p => { p.update(); p.draw(); });
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize', () => { resize(); });
+window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+window.addEventListener('mouseleave', () => { mouse.x = -999; mouse.y = -999; });
+
+init();
+loop();
+</script>
+</body>
+</html>
